@@ -17,9 +17,14 @@ PARTY_TOOLS = [
     tool("get_library_songs", "List songs already cached in the local library (to check what is downloaded).",
          {"limit": p(I, "Max songs to return (default 30)"),
           "search": p(S, "Optional filter on title or artist")}),
-    tool("search_and_queue", "Search for a track and add it to the queue. A guest always sings it themselves; "
-         "the host may name any singer.",
-         {"query": p(S, "Song search query (e.g. 'Queen Bohemian Rhapsody')"),
+    tool("search_songs", "Search for songs online (YouTube/SoundCloud) without adding them to the queue. "
+         "Returns matching titles, artists, and durations. Use this to find real songs to suggest to users. "
+         "Search for real artist or song names, not 'karaoke' or abstract criteria.",
+         {"query": p(S, "Artist or song name to search for (e.g. 'Queen Bohemian Rhapsody', 'A-ha Take On Me')"),
+          "limit": p(I, "Max results to return (default 5, max 10)")}, ["query"]),
+    tool("search_and_queue", "Search for a track and add it to the queue. The app separates vocals and syncs lyrics automatically, "
+         "so prefer original songs over karaoke versions. A guest always sings it themselves; the host may name any singer.",
+         {"query": p(S, "Exact artist and song title to queue (e.g. 'Queen Bohemian Rhapsody')"),
           "singer": p(S, "Singer's name (host only; ignored for guests)"),
           "mode": p(S, "Optional singing game mode: 'party', 'score' or 'battle'")}, ["query"]),
     tool("queue_action", "Playback / queue action: skip (or next), play, pause, restart, remove (or delete), "

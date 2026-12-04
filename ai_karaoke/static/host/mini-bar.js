@@ -31,7 +31,7 @@
       shownUid = entry?.uid || null;
       part("singer").textContent = entry ? singers(entry) : "Nobody yet";
       part("title").textContent = entry ? entry.title : "Pick a song to get started";
-      part("thumb").src = entry ? entry.thumbnail || thumbFor(entry.song_id) : "/static/img/microphone.png";
+      part("thumb").src = entry ? entry.thumbnail || thumbFor(entry.song_id) : (typeof Look !== "undefined" && Look.micSrc ? Look.micSrc() : "/static/img/microphone.png");
     }
     const paused = !entry || Deck.paused;
     if (paused !== shownPaused) { shownPaused = paused; setIcon(part("play"), paused ? "play" : "pause"); }

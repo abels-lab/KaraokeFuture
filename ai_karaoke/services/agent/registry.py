@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 PARTY = {
     "get_party_status": tools_party.party_status,
     "get_library_songs": tools_party.library_songs,
+    "search_songs": tools_party.search_songs,
     "search_and_queue": tools_party.search_and_queue,
     "queue_action": tools_queue.queue_action,
     "get_song_lyrics": tools_lyrics.get_lyrics,

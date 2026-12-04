@@ -25,10 +25,17 @@ LOOK_SPECS = [
     # ── Screen & theme ──────────────────────────────────────────────────────
     _s("title_text", "look", "Party title", "Karaoke Night", "text",
        "The big title on the control panel, projector and phones.", NOW, client=True, max_len=40),
-    _s("theme", "look", "Theme", "theater", "choice",
-       "Theater: velvet curtains. Club: neon dance floor. Rock: stage fire. Adaptive (experimental): "
-       "ambient stage lighting and accents adapt dynamically to the music video colors and pulse to the beat.", NOW, client=True,
-       choices=[["theater", "Theater"], ["club", "Club"], ["rock", "Rock"], ["adaptive", "Adaptive (experimental)"]]),
+    _s("theme", "look", "Theme", "auto", "choice",
+       "Automatic (Seasonal): uses Christmas from Dec 1 to Jan 15 (when Auto-select Christmas theme is on), "
+       "otherwise Theater. Theater: velvet curtains. Club: neon dance floor. Rock: stage fire. "
+       "Christmas: bright holiday lounge with red, green & twinkling lights. Adaptive (experimental): "
+       "ambient stage lighting and accents adapt dynamically to the music video colors and pulse to the beat.",
+       NOW, client=True,
+       choices=[["auto", "Automatic (Seasonal)"], ["theater", "Theater"], ["club", "Club"], ["rock", "Rock"],
+                ["christmas", "Christmas"], ["adaptive", "Adaptive (experimental)"]]),
+    _s("auto_christmas_theme", "look", "Auto-select Christmas theme (Dec 1 – Jan 15)", True, "bool",
+       "When Theme is Automatic, switch to the bright Christmas theme from December 1 through January 15 "
+       "each year. Picking any specific Theme overrides this.", NOW, client=True),
     _s("accent", "look", "Colour preset", "theme", "choice",
        "Highlight colour for titles, buttons and sung words. “Theme colour” uses the theme's own.",
        NOW, client=True, choices=[["theme", "Theme colour"], ["gold", "Gold"], ["neon", "Neon pink"],
