@@ -13,6 +13,8 @@ from core import settings
 _JUNK = re.compile(
     r"\b(tutorials?|reactions?|reacts|reacting|review|full album|interviews?|podcast|compilation|"
     r"documentary|vocal coach|first time hearing|live ?stream(ing)?|"
+    r"vocal range|highest notes?|lowest notes?|belt notes?|chest voice|mixed voice|head voice|"
+    r"whistle notes?|vocal analysis|vocal battle|vocal comparison|"
     r"(guitar|piano|drum|bass|ukulele|singing|vocal|cover) lessons?|lesson \d+|"
     r"how to (play|sing)|(1|one) hour|\d+ ?(hours?|hrs?) (loop|version|mix|of))\b",
     re.IGNORECASE,

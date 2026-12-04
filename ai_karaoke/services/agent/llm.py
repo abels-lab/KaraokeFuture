@@ -56,10 +56,18 @@ async def chat_with_agent(message: str, history: list[dict] | None, who: auth.Wh
     if provider == "gemini" and not key:
         return {"reply": "⚠️ Please add a **Google AI Studio API key** in Settings → AI Co-Pilot "
                          "(or set GEMINI_API_KEY on the laptop).", "tool_calls": []}
+    if provider == "openai" and not key and not settings.get("agent_base_url"):
+        return {"reply": "⚠️ Please add an **OpenAI API key** in Settings → AI Co-Pilot "
+                         "(or set OPENAI_API_KEY on the laptop).", "tool_calls": []}
     turn = Turn(who, message)
     args = (message, _clean_history(history), system_prompt(who), tools_for(who), turn)
     if provider == "gemini":
-        if not model or model.strip().removeprefix("models/") == "gemini-2.5-flash":
+        if not model or model.strip().removeprefix("models/") == "gemini-2.5-flash" or "qwen" in model.lower():
             model = "gemini-3.8-flash"
         return await llm_gemini.chat(*args, model=model, api_key=key)
+    if provider == "ollama":
+        if not model or "gemini" in model.lower():
+            model = "qwen3.5:0.8b"
+        base_url = settings.get("agent_base_url").strip() or "http://localhost:11434/v1"
+        return await llm_openai.chat(*args, model=model, api_key=key or "ollama", base_url=base_url)
     return await llm_openai.chat(*args, model=model, api_key=key)

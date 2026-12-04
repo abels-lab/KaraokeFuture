@@ -45,7 +45,7 @@ STYLE_TOOL = tool(
     "set_style", "Restyle every screen live (control panel, projector, phones). Pass only what changes. "
     "For anything the options can't do, custom_css: plain CSS, no url(), @import, comments, backslashes or '<'. "
     "reset=true restores the theme's own look.",
-    {"theme": p(S, "'theater', 'club', 'rock' or 'adaptive' (pulses with the video)"),
+    {"theme": p(S, "'auto', 'theater', 'club', 'rock', 'christmas' or 'adaptive' (pulses with the video)"),
      "accent": p(S, "Preset: 'theme', 'gold', 'neon', 'ice', 'lime', 'fire', 'silver'"),
      "accent_hex": p(S, "Any highlight colour as #rrggbb ('' = use the preset)"),
      "font": p(S, "'theme', 'rounded', 'condensed', 'serif', 'mono' or 'handwritten'"),

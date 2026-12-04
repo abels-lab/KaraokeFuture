@@ -24,6 +24,10 @@ const MEMES = [
   { video: "/static/img/fun/flaming-mic.mp4", caption: "The last singer hit the high note. We're still putting out the mic." },
   { video: "/static/img/fun/club-lights.mp4", caption: "Lights: ready. Fog machine: ready. Your courage: buffering…" },
 ];
+const CHRISTMAS_MEMES = [
+  { img: "/static/img/fun/christmas-crew.jpeg", caption: "Santa's audio elves are tuning the sleigh bells for your song!" },
+  { img: "/static/img/fun/christmas-stage.jpeg", caption: "Holiday lights: glowing. Warm cocoa: ready. Step up to the mic!" },
+];
 
 function createJokes(slot, compact) {
   let timer = null, status = "queued", turn = 0;
@@ -33,7 +37,10 @@ function createJokes(slot, compact) {
 
   function meme(m) {
     const box = el("figure", "mx-auto w-fit max-w-full space-y-2");
-    if (m.img) {   // two-panel meme: a caption bar under each half, classic bold white letters
+    if (m.img && m.caption) {
+      box.append(Object.assign(el("img", "mx-auto max-h-[24vh] w-auto rounded-2xl ring-1 ring-white/15"), { src: m.img, alt: "" }));
+      box.append(el("figcaption", "text-center text-[clamp(.9rem,1.4vw,1.6rem)] font-semibold text-stone-100", m.caption));
+    } else if (m.img) {   // two-panel meme: a caption bar under each half, classic bold white letters
       const pic = el("div", "mx-auto w-fit overflow-hidden rounded-2xl bg-black ring-1 ring-white/15");   // as wide as the picture
       const bars = el("div", "grid w-0 min-w-full grid-cols-2 text-center font-black uppercase leading-tight text-white text-[clamp(.75rem,1.15vw,1.4rem)]");
       bars.append(el("p", "px-2 py-[1vh]", m.top), el("p", "px-2 py-[1vh]", m.bottom));
@@ -49,7 +56,8 @@ function createJokes(slot, compact) {
 
   function show() {
     turn++;
-    slot.replaceChildren(compact || turn % 2 ? quip() : meme(MEMES[(turn / 2) % MEMES.length]));
+    const pool = document.body.dataset.theme === "christmas" ? [...CHRISTMAS_MEMES, ...MEMES] : MEMES;
+    slot.replaceChildren(compact || turn % 2 ? quip() : meme(pool[(turn / 2) % pool.length]));
   }
 
   function run(shown, nextStatus) {

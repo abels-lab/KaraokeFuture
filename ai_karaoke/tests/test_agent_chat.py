@@ -5,12 +5,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 from fastapi import HTTPException
 
 from core import settings
 from core.auth import Who
 from services import agent
-from services.agent import llm_openai
+from services.agent import llm_openai, registry
 
 HOST = Who(laptop=True, admin=True, name="Hosty")
 ANN = Who(guest_id=3, name="Ann")
@@ -54,6 +55,7 @@ class TestChatTurn(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(kwargs["headers"]["x-goog-api-key"], "test-key")
         offered = {f["name"] for f in kwargs["json"]["tools"][0]["functionDeclarations"]}
         self.assertNotIn("change_setting", offered)
+        self.assertIn("search_songs", offered)
         self.assertIn("guest Ann", kwargs["json"]["systemInstruction"]["parts"][0]["text"])
         self.assertEqual(len(kwargs["json"]["contents"]), 2)   # the malformed history entry was dropped
 
@@ -76,6 +78,44 @@ class TestChatTurn(unittest.IsolatedAsyncioTestCase):
     def test_openai_types_are_lowercased(self):
         out = llm_openai._lower_types({"type": "OBJECT", "properties": {"n": {"type": "INTEGER"}}})
         self.assertEqual((out["type"], out["properties"]["n"]["type"]), ("object", "integer"))
+
+    async def test_ollama_provider_defaults_and_chat(self):
+        settings.update({"agent_provider": "ollama"})
+        settings.reset(["agent_api_key", "agent_model", "agent_base_url"])
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "", "OPENAI_API_KEY": ""}):
+            client = gemini_reply(body={"choices": [{"message": {"role": "assistant", "content": "Hello from Qwen!"}}]})
+            res = await self._chat(client)
+            self.assertEqual(res["reply"], "Hello from Qwen!")
+            url, kwargs = client.post.call_args[0][0], client.post.call_args[1]
+            self.assertEqual(url, "http://localhost:11434/v1/chat/completions")
+            self.assertEqual(kwargs["json"]["model"], "qwen3.5:0.8b")
+
+    def test_clean_content_strips_think_tags(self):
+        msg = {"content": "<think>pondering...</think>Hello karaoke!", "reasoning": "some reasoning"}
+        self.assertEqual(llm_openai._clean_content(msg), "Hello karaoke!")
+
+        msg_fallback = {"content": "", "reasoning": "fallback explanation"}
+        self.assertEqual(llm_openai._clean_content(msg_fallback), "fallback explanation")
+
+    async def test_ollama_connect_error(self):
+        settings.update({"agent_provider": "ollama"})
+        self.addCleanup(lambda: settings.reset(["agent_provider"]))
+        with patch("httpx.AsyncClient") as http:
+            mock_client = AsyncMock()
+            mock_client.post.side_effect = httpx.ConnectError("Connection refused")
+            http.return_value.__aenter__.return_value = mock_client
+            res = await agent.chat_with_agent("hello", [], HOST)
+            self.assertIn("Could not connect to http://localhost:11434/v1", res["reply"])
+            self.assertIn("Ollama", res["reply"])
+
+    @patch("services.search.run")
+    async def test_search_songs_tool(self, mock_search):
+        mock_search.return_value = ([{"title": "Track 1", "channel": "Artist 1", "duration": 180, "cached": True}], {})
+        res = await registry.execute_tool("search_songs", {"query": "Rock", "limit": 3}, HOST)
+        self.assertEqual(res["count"], 1)
+        self.assertEqual(res["songs"][0]["title"], "Track 1")
+        self.assertEqual(res["songs"][0]["artist"], "Artist 1")
+        mock_search.assert_called_once_with("Rock", limit=3)
 
 
 class TestChatEndpoint(unittest.IsolatedAsyncioTestCase):

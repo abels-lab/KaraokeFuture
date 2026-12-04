@@ -40,6 +40,28 @@ async def library_songs(who: auth.Who, args: dict) -> dict[str, Any]:
                        "ready": bool(s.get("ready"))} for s in hits[:limit]]}
 
 
+async def search_songs(who: auth.Who, args: dict) -> dict[str, Any]:
+    """Search YouTube/SoundCloud for tracks without queuing them."""
+    query = str(args.get("query") or "").strip()
+    if not query:
+        return {"error": "Empty query"}
+    limit = max(1, min(10, int(args.get("limit") or 5)))
+    results, _ = await asyncio.to_thread(smart_search.run, query, limit=limit)
+    return {
+        "query": query,
+        "count": len(results),
+        "songs": [
+            {
+                "title": r.get("title", "Unknown"),
+                "artist": r.get("channel", ""),
+                "duration_sec": r.get("duration", 0),
+                "cached": bool(r.get("cached")),
+            }
+            for r in results[:limit]
+        ],
+    }
+
+
 async def search_and_queue(who: auth.Who, args: dict) -> dict[str, Any]:
     from core.queue_access import enqueue, singer_for   # the same rules as the queue API (name, owner, limits)
     query = str(args.get("query") or "").strip()

@@ -10,12 +10,32 @@
 // Needs common.js (Settings). Look.infoCard(time, duration) -> should the song info card show now?
 const ACCENTS = { gold: ["#f4c25b", "#d99a2b"], neon: ["#ff5fd2", "#d01f9e"], ice: ["#7fd8ff", "#2b9bd9"],
                   lime: ["#c6f25b", "#86b51f"], fire: ["#ff7a3d", "#d8341a"], silver: ["#eef0f6", "#9ea7ba"] };
-const THEME_ACCENT = { theater: "gold", club: "neon", rock: "fire", adaptive: "ice" };
+const THEME_ACCENT = { theater: "gold", club: "neon", rock: "fire", christmas: "gold", adaptive: "ice" };
 
 const Look = (() => {
+  function isChristmasSeason(d = new Date()) {
+    const m = d.getMonth(), day = d.getDate();
+    return m === 11 || (m === 0 && day <= 15);
+  }
+
+  function resolveTheme(raw = Settings.get("theme", "auto"), autoSeason = Settings.get("auto_christmas_theme", true), d = new Date()) {
+    if (!raw || raw === "auto") return autoSeason && isChristmasSeason(d) ? "christmas" : "theater";
+    return raw;
+  }
+
+  function micSrc(theme = resolveTheme()) {
+    return theme === "christmas" ? "/static/img/christmas-mic.png" : "/static/img/microphone.png";
+  }
+
   function apply() {
-    const theme = Settings.get("theme", "theater"), preset = Settings.get("accent", "theme");
+    const theme = resolveTheme(), preset = Settings.get("accent", "theme");
     document.body.dataset.theme = theme;
+    const mic = micSrc(theme);
+    document.querySelectorAll('img[src$="microphone.png"], img[src$="christmas-mic.png"]').forEach((img) => {
+      if (img.getAttribute("src") !== mic) img.setAttribute("src", mic);
+    });
+    const icon = document.querySelector('link[rel="icon"]');
+    if (icon && icon.getAttribute("href") !== mic) icon.setAttribute("href", mic);
     const hex = Settings.get("style_accent_hex", "");
     const [gold, deep] = /^#[0-9a-f]{6}$/i.test(hex) ? [hex, `color-mix(in srgb, ${hex} 70%, #000)`]
       : ACCENTS[preset === "theme" ? THEME_ACCENT[theme] : preset] || ACCENTS.gold;
@@ -112,5 +132,5 @@ const Look = (() => {
     if (t < secs) return true;
     return Settings.get("info_card_middle", true) && duration > 3 * secs && Math.abs(t - duration / 2) < secs / 2;
   }
-  return { apply, infoCard };
+  return { apply, infoCard, isChristmasSeason, resolveTheme, micSrc };
 })();

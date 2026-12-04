@@ -12,7 +12,7 @@ function createPulse() {
   let tgtAcc = [...DEFAULT_ACC], curAcc = [...DEFAULT_ACC];
 
   const style = document.body.style;
-  const on = () => Settings.get("theme", "theater") === "adaptive";
+  const on = () => (typeof Look !== "undefined" && Look.resolveTheme ? Look.resolveTheme() : Settings.get("theme", "auto")) === "adaptive";
 
   const sampleVideo = createFrameSampler();
 
