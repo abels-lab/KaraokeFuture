@@ -3,7 +3,10 @@
    sticky bar of chips at the top that scrolls sideways (never the page). Colours from the theme. */
 .settings-shell { container-type: inline-size; }
 .settings-main { min-width: 0; }
-.settings-main section { scroll-margin-top: 4rem; }   /* clear of the sticky chip bar */
+.settings-main section { scroll-margin-top: 7.5rem; }   /* clear of the sticky chip bar + toolbar */
+@container (max-width: 43.99rem) {
+  .settings-toolbar { top: 3.1rem; }
+}
 
 /* Narrow: chip bar */
 .settings-toc {
@@ -39,7 +42,7 @@
     background: none; backdrop-filter: none; border: 0;
     max-height: calc(var(--sheet-max-h, 90vh) - 7rem); overflow-y: auto;
   }
-  .settings-main section { scroll-margin-top: .5rem; }
+  .settings-main section { scroll-margin-top: 4.5rem; }
   .settings-toc-list { flex-direction: column; overflow: visible; gap: .25rem; }
   .settings-toc-item {
     justify-content: space-between; border-radius: .75rem; white-space: normal; background: transparent;

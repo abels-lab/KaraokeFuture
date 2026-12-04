@@ -133,3 +133,11 @@ class TailscaleSidecarTestCase(unittest.TestCase):
              patch("services.tailscale._status", return_value={}), \
              patch("services.tailscale._sidecar_status", return_value=sidecar_json):
             self.assertEqual(tailscale.funnel_url(8010), "https://karaoke.tail.ts.net")
+
+    def test_api_info_uses_forwarded_ts_net_host(self):
+        client = TestClient(app)
+        with patch("routers.api.tailscale.funnel_url", return_value=None):
+            resp = client.get("/api/info", headers={"X-Forwarded-Host": "karaoke.tailee0e8f.ts.net"})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json()["remote_url"], "https://karaoke.tailee0e8f.ts.net/remote")
+            self.assertTrue(resp.json()["qr"].startswith("data:image/svg+xml"))

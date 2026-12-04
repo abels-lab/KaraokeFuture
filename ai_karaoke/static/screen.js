@@ -117,14 +117,27 @@ document.addEventListener("mousemove", () => {
   cursorTimer = setTimeout(() => document.body.classList.add("idle-cursor"), 2000);
 });
 
-api("/api/info").then(({ qr, remote_url: url }) => {
-  $("qr").src = qr;
-  $("qr-url").textContent = url;
-  if ($("qr-corner")) {
-    $("qr-corner").src = qr;
-    $("qr-corner-url").textContent = url.replace(/^https?:\/\//, "");
-  }
+let qrTimer = null, lastQrLink = null;
+function refreshQr() {
+  clearTimeout(qrTimer);
+  api("/api/info").then(({ qr, remote_url: url, public_url: pub }) => {
+    $("qr").src = qr;
+    $("qr-url").textContent = url;
+    if ($("qr-corner")) {
+      $("qr-corner").src = qr;
+      $("qr-corner-url").textContent = url.replace(/^https?:\/\//, "");
+    }
+    if (!pub && Settings.get("qr_link", "auto") !== "lan") {
+      qrTimer = setTimeout(refreshQr, 5000);
+    }
+  }).catch(() => {});
+}
+Settings.onChange(() => {
+  const link = Settings.get("qr_link", "auto");
+  if (lastQrLink !== null && link !== lastQrLink) refreshQr();
+  lastQrLink = link;
 });
+refreshQr();
 requestAnimationFrame(tick);
 
 // Top-left chat notifications (screen-chat.js)

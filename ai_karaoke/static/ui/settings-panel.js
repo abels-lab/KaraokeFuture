@@ -10,19 +10,19 @@
 function createSettingsPanel() {
   const root = el("div", "space-y-5");
   root.innerHTML = `
-    <p data-k="readonly" class="panel hidden border-amber-500/40 p-3 text-sm text-amber-200">
-      🔒 View only — settings can be changed on the laptop running the karaoke, or on this device after
-      <button data-k="unlock" type="button" class="font-semibold underline">entering the host PIN</button>.</p>
-    <div data-k="party"></div>
-    <div data-k="cache"></div>
-    <div data-k="sources"></div>
-    <section class="panel flex flex-wrap items-center gap-3 p-3">
+    <section class="settings-toolbar panel sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-stone-950/95 p-3 backdrop-blur-md">
       <input data-k="filter" type="search" placeholder="Find a setting…"
              class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-3 py-2 outline-none focus:border-amber-400">
       <span data-k="changed" class="text-sm text-stone-400"></span>
       <button data-k="reset-all" type="button" class="rounded-xl bg-red-900/70 px-4 py-2 text-sm font-semibold hover:bg-red-800 disabled:opacity-30">
         ↺ Reset all to defaults</button>
     </section>
+    <p data-k="readonly" class="panel hidden border-amber-500/40 p-3 text-sm text-amber-200">
+      🔒 View only — settings can be changed on the laptop running the karaoke, or on this device after
+      <button data-k="unlock" type="button" class="font-semibold underline">entering the host PIN</button>.</p>
+    <div data-k="party"></div>
+    <div data-k="cache"></div>
+    <div data-k="sources"></div>
     <div data-k="groups" class="space-y-5"></div>`;
   const part = (k) => root.querySelector(`[data-k="${k}"]`);
   part("party").replaceWith(createPartyPanel());

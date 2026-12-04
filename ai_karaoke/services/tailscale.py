@@ -65,7 +65,8 @@ def funnel_url(port: int) -> str | None:
         return override.rstrip("/")
     global _cache
     checked, cached_port, url = _cache
-    if cached_port == port and time.monotonic() - checked < CACHE_SECONDS:
+    ttl = CACHE_SECONDS if url else 3
+    if cached_port == port and time.monotonic() - checked < ttl:
         return url
     try:
         url = _find(_status(), port) or _find(_sidecar_status(), port)

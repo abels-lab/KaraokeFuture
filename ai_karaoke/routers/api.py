@@ -70,10 +70,14 @@ async def player_control(req: ControlRequest, request: Request):
 
 # ── TV info ──────────────────────────────────────────────────────────────────
 @router.get("/info")
-async def info():
+async def info(request: Request):
     """The QR code links to the Tailscale Funnel address when there is one (works on mobile
     data, HTTPS), else to this laptop on the home Wi-Fi; the `qr_link` setting can force either."""
     lan, public = remote_url(), await asyncio.to_thread(tailscale.funnel_url, PORT)
+    if not public:
+        req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+        if req_host.split(":")[0].lower().endswith(".ts.net"):
+            public = f"https://{req_host}"
     public = public and f"{public}/remote"
     url = public if public and settings.get("qr_link") != "lan" else lan
     return {
