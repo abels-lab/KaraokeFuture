@@ -51,9 +51,20 @@ def is_this_laptop(conn: HTTPConnection) -> bool:
     return host in ("127.0.0.1", "::1", "localhost", "testclient", get_local_ip()) and not _via_proxy(conn)
 
 
+def _extract_token(conn: HTTPConnection) -> str | None:
+    """Session token from Authorization: Bearer <tok>, ?token=<tok>, or the session cookie."""
+    auth_header = conn.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        if tok := auth_header[7:].strip():
+            return tok
+    if tok := conn.query_params.get("token"):
+        return tok.strip() or None
+    return conn.cookies.get(COOKIE)
+
+
 def identify(conn: HTTPConnection) -> Who:
     laptop = is_this_laptop(conn)
-    token = conn.cookies.get(COOKIE)
+    token = _extract_token(conn)
     live = party_db.session(token)
     if not live:
         return Who(laptop=laptop, admin=laptop)

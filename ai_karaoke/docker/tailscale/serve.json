@@ -1,0 +1,31 @@
+{
+  "TCP": {
+    "443": {
+      "HTTPS": true
+    }
+  },
+  "Web": {
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": {
+        "/mcp": {
+          "Proxy": "http://host.docker.internal:8020/mcp"
+        },
+        "/oauth/": {
+          "Proxy": "http://host.docker.internal:8020/oauth/"
+        },
+        "/.well-known/": {
+          "Proxy": "http://host.docker.internal:8020/.well-known/"
+        },
+        "/setup": {
+          "Proxy": "http://host.docker.internal:8020/setup"
+        },
+        "/": {
+          "Proxy": "http://host.docker.internal:8000"
+        }
+      }
+    }
+  },
+  "AllowFunnel": {
+    "${TS_CERT_DOMAIN}:443": true
+  }
+}

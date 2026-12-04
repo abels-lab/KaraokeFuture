@@ -117,6 +117,42 @@ async def set_pin(req: Pin, request: Request):
     return auth.identify(request).public()
 
 
+class EphemeralGuest(BaseModel):
+    name: str = Field(default="Guest", min_length=1, max_length=32)
+
+
+@router.post("/auth/ephemeral")
+async def ephemeral_guest(req: EphemeralGuest):
+    """Issue an ephemeral guest session token without a password (for MCP / chatbot guests).
+    If the requested name is already taken by a password-protected guest, appends a suffix."""
+    base = " ".join(req.name.split())
+    if not base.isprintable() or not base:
+        base = "Guest"
+    candidate = base[:32]
+    suffix = 2
+    while party_db.find_guest(candidate) is not None:
+        tag = f" ({suffix})"
+        candidate = f"{base[:32 - len(tag)]}{tag}"
+        suffix += 1
+    secret = await asyncio.to_thread(passwords.hash_secret, f"ephemeral:{candidate}:{id(req)}")
+    guest_id = party_db.add_guest(candidate, secret)
+    if guest_id is None:
+        raise HTTPException(409, "Could not create ephemeral guest — try again")
+    token = party_db.new_session(guest_id, admin=False)
+    return {"token": token, "admin": False, "laptop": False, "guest": {"id": guest_id, "name": candidate}}
+
+
+@router.post("/auth/token")
+async def issue_token(request: Request):
+    """Issue a Bearer token for external MCP / chatbot clients matching the caller's role.
+    Requires either a logged-in guest session or host access (laptop or PIN-unlocked)."""
+    who = auth.identify(request)
+    if not who.admin and who.guest_id is None:
+        raise HTTPException(401, "Log in as a guest or unlock host mode first to get a chatbot token")
+    token = party_db.new_session(who.guest_id, admin=who.admin)
+    return {"token": token, **who.public()}
+
+
 @router.post("/party/wipe", dependencies=[Depends(auth.require_admin)])
 async def wipe_party():
     """Fresh party: guests, sessions and their waiting songs go; cached songs, lyrics,
