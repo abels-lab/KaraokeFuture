@@ -8,6 +8,7 @@ a server started any other way still finds the link. Results are cached: the TV 
 """
 import json
 import logging
+import os
 import shutil
 import subprocess
 import time
@@ -24,14 +25,26 @@ def executable() -> str | None:
     return shutil.which("tailscale") or next((p for p in _EXE_GUESSES if Path(p).is_file()), None)
 
 
+def _run_json(cmd: list[str]) -> dict:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # no console window flashing on Windows
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=5, creationflags=flags)
+    return json.loads(out.stdout or "{}") if out.returncode == 0 else {}
+
+
 def _status() -> dict:
     exe = executable()
     if not exe:
         return {}
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # no console window flashing on Windows
-    out = subprocess.run([exe, "funnel", "status", "--json"], capture_output=True, text=True,
-                         timeout=5, creationflags=flags)
-    return json.loads(out.stdout or "{}") if out.returncode == 0 else {}
+    return _run_json([exe, "funnel", "status", "--json"])
+
+
+def _sidecar_status() -> dict:
+    """Query the optional Tailscale Docker sidecar (docker/tailscale/compose.yml)."""
+    docker = shutil.which("docker")
+    container = os.getenv("TS_SIDECAR_CONTAINER", "ai-karaoke-tailscale").strip()
+    if not docker or not container:
+        return {}
+    return _run_json([docker, "exec", container, "tailscale", "funnel", "status", "--json"])
 
 
 def _find(status: dict, port: int) -> str | None:
@@ -48,12 +61,14 @@ def _find(status: dict, port: int) -> str | None:
 
 def funnel_url(port: int) -> str | None:
     """The public guest address, or None (Tailscale missing, logged out or no Funnel to us)."""
+    if override := os.getenv("KARAOKE_PUBLIC_URL", "").strip():
+        return override.rstrip("/")
     global _cache
     checked, cached_port, url = _cache
     if cached_port == port and time.monotonic() - checked < CACHE_SECONDS:
         return url
     try:
-        url = _find(_status(), port)
+        url = _find(_status(), port) or _find(_sidecar_status(), port)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         log.debug("Tailscale status unavailable: %s", exc)
         url = None
