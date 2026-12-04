@@ -130,9 +130,22 @@ Settings.onChange(() => {
 // A separate window: drag it onto the projector, then click it (or press F) for fullscreen
 $("open-screen").onclick = () => window.open("/screen", "karaoke-screen", "popup,width=1280,height=720");
 
-api("/api/info").then(({ qr, remote_url: url }) => {
-  $("qr").src = qr; $("qr-big").src = qr; $("qr-url").textContent = url; $("qr-url-big").textContent = url;
-}).catch(() => {});
+let qrTimer = null, lastQrLink = null;
+function refreshQr() {
+  clearTimeout(qrTimer);
+  api("/api/info").then(({ qr, remote_url: url, public_url: pub }) => {
+    $("qr").src = qr; $("qr-big").src = qr; $("qr-url").textContent = url; $("qr-url-big").textContent = url;
+    if (!pub && Settings.get("qr_link", "auto") !== "lan") {
+      qrTimer = setTimeout(refreshQr, 5000);
+    }
+  }).catch(() => {});
+}
+Settings.onChange(() => {
+  const link = Settings.get("qr_link", "auto");
+  if (lastQrLink !== null && link !== lastQrLink) refreshQr();
+  lastQrLink = link;
+});
+refreshQr();
 // First run: until a host PIN exists only this laptop can manage the party
 Auth.onChange(({ pin_set: pinSet, laptop }) => $("pin-hint").classList.toggle("hidden", pinSet || !laptop));
 Guide.refresh();
