@@ -24,6 +24,12 @@ const HostViews = (() => {
   const openSettings = () => popup({ title: "⚙️ Settings", content: settings(), size: phone() ? "full" : "lg" });
   const openAdd = () => popup({ title: "＋ Add a song", content: search(), size: phone() ? "full" : "md" },
     () => keyboard() && search().focusQuery());
+  window.addEventListener("karaoke:find-alt", (ev) => {
+    const entry = ev.detail?.entry;
+    if (!entry) return;
+    popup({ title: `🔎 Alternative for “${entry.title}”`, content: search(), size: phone() ? "full" : "md" },
+      () => search().searchFor(entry.title, { replace: entry }));
+  });
   const openMore = () => popup({ title: "More", content: more(), size: "sm" });
 
   // The phone's "More" sheet: everything the laptop shows in its header and navigation card

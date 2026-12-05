@@ -45,7 +45,7 @@ function createSearchPanel({ onAdded = null, singerName = null, getState = null,
       <ul data-k="results" class="space-y-2"></ul>
     </section>`;
   const part = (k) => root.querySelector(`[data-k="${k}"]`);
-  let songs = [], genres = [], decades = [], tag = "all";
+  let songs = [], genres = [], decades = [], tag = "all", replaceEntry = null;
 
   function showList(items, title) {
     part("title").textContent = title;
@@ -156,10 +156,20 @@ function createSearchPanel({ onAdded = null, singerName = null, getState = null,
     }
     btn.disabled = true;
     try {
-      const entry = await api("/api/queue", { method: "POST", body: { song_id: r.id, singer, title: r.title,
-        channel: r.channel || "", duration: r.duration, mirrors: r.mirrors || [] } });
-      btn.textContent = "Added ✓";
-      toast(`Queued “${r.title}”${entry?.singer ? ` for ${entry.singer}` : ""}`);
+      let entry;
+      if (replaceEntry) {
+        const res = await api(`/api/queue/${replaceEntry.uid}/replace`, { method: "POST", body: { song_id: r.id,
+          title: r.title, channel: r.channel || "", duration: r.duration, mirrors: r.mirrors || [] } });
+        entry = res?.entry;
+        replaceEntry = null;
+        btn.textContent = "Replaced ✓";
+        toast(`Replaced with “${r.title}”`);
+      } else {
+        entry = await api("/api/queue", { method: "POST", body: { song_id: r.id, singer, title: r.title,
+          channel: r.channel || "", duration: r.duration, mirrors: r.mirrors || [] } });
+        btn.textContent = "Added ✓";
+        toast(`Queued “${r.title}”${entry?.singer ? ` for ${entry.singer}` : ""}`);
+      }
       onAdded?.(entry);
     } catch (err) { btn.disabled = false; fail(err); }
   }
@@ -173,5 +183,13 @@ function createSearchPanel({ onAdded = null, singerName = null, getState = null,
   Auth.onChange(paintHost);
   paintHost(Auth.me);
   refresh();
-  return Object.assign(root, { refresh, focusQuery: () => part("query").focus() });
+  return Object.assign(root, {
+    refresh,
+    focusQuery: () => { replaceEntry = null; part("query").focus(); },
+    searchFor: (q, { replace = null } = {}) => {
+      replaceEntry = replace;
+      part("query").value = q || "";
+      part("form").requestSubmit();
+    },
+  });
 }

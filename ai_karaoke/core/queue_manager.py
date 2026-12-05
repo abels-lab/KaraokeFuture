@@ -89,6 +89,38 @@ class QueueManager(QueueStore, QueuePlayback, PlaylistQueue, AutoDJQueue, Playli
                 entry.update(status="queued", error=None, media=None)
         await self.broadcast_state()
 
+    async def retry_entry(self, uid: str, ready: bool) -> dict | None:
+        """Reset one failed queue entry so it can be downloaded/processed again."""
+        entry = self.find(uid)
+        if not entry:
+            return None
+        entry.update(
+            status="ready" if ready else "waiting",
+            error=None,
+            media=media_urls(entry["song_id"]) if ready else None,
+        )
+        await self._changed()
+        return entry
+
+    async def replace_entry(self, uid: str, song_id: str, title: str, channel: str,
+                            duration: int | None, thumbnail: str | None, ready: bool) -> dict | None:
+        """Swap a waiting/failed queue entry for an alternative upload in-place."""
+        entry = self.find(uid)
+        if not entry:
+            return None
+        entry.update(
+            song_id=song_id,
+            title=title,
+            channel=channel,
+            duration=duration,
+            thumbnail=thumbnail or entry.get("thumbnail"),
+            status="ready" if ready else "waiting",
+            error=None,
+            media=media_urls(song_id) if ready else None,
+        )
+        await self._changed()
+        return entry
+
     async def media_updated(self, song_id: str) -> None:
         """New lyrics/video for a song: refresh entries; the stage reloads them mid-song."""
         for entry in self._everyone():

@@ -26,4 +26,7 @@ AGENT_SPECS = [
     _s("agent_guest_style", "agent", "Guests may restyle the party", False, "bool",
        "Lets the Co-Pilot change the Custom style settings when a guest asks (one change a minute per guest). "
        "Off: only the host can restyle.", NOW, client=True),
+    _s("show_host_copilot", "agent", "Show Co-Pilot in control panel", False, "bool",
+       "Show the DJ Co-Pilot chat drawer and button in the control panel (/tv). Off by default when using MCP externally.",
+       NOW, client=True),
 ]

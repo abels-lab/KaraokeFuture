@@ -18,6 +18,9 @@ LOOK_SPECS = [
     _s("allow_guest_uploads", "access", "Allow guest custom uploads & links", True, "bool",
        "When enabled, guests can upload audio files or paste song links to add custom songs to the queue.",
        NOW, client=True),
+    _s("guest_password_required", "access", "Require password for guest login", False, "bool",
+       "Off (recommended for home parties): guests join with just their name. On: each new name sets a password so nobody else can reuse it.",
+       NOW, client=True),
     # ── Layout ──────────────────────────────────────────────────────────────
     _n("side_panel_width", "layout", "Side panel width", 28, 20, 50, 1, "rem",
        "Width of the queue, controls and history sidebar on the control panel (/tv). Default is 28 rem (increased from 25 rem).",

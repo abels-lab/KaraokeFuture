@@ -13,6 +13,7 @@
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch?.(() => {});
 
   function openCopilot() {
+    if (document.body.classList.contains("no-host-copilot")) return;
     if (matchMedia("(min-width: 1025px)").matches) $("agent-input").focus();   // always visible on a laptop
     else Router.go("copilot");
   }

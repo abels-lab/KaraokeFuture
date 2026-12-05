@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from core import auth, cache_manager, surprise
 from core.queue_access import enqueue, entry_for, singer_for
 from core.queue_manager import queue
+from core.worker import worker
 from services import search_filter, search_memory, sources
 from services.song_names import song_key
 
@@ -143,6 +144,42 @@ async def requeue_song(uid: str, request: Request):
     if not requeued:
         raise HTTPException(404, "Song not found in played history")
     return {"ok": True, "entry": requeued}
+
+
+@router.post("/{uid}/retry")
+async def retry_song(uid: str, request: Request):
+    """Retry a failed queue entry."""
+    _, entry = entry_for(request, uid)
+    ready = cache_manager.is_ready(entry["song_id"])
+    updated = await queue.retry_entry(uid, ready)
+    if not updated:
+        raise HTTPException(409, "Only waiting songs can be retried")
+    if not ready:
+        await worker.submit(entry["song_id"])
+    return {"ok": True, "entry": updated}
+
+
+@router.post("/{uid}/replace")
+async def replace_song(uid: str, req: QueueRequest, request: Request):
+    """Replace a failed/waiting queue entry in-place with an alternative upload."""
+    _, entry = entry_for(request, uid)
+    if not sources.is_valid_id(req.song_id) or not all(map(sources.is_valid_id, req.mirrors)):
+        raise HTTPException(400, "Invalid song id")
+    cached = cache_manager.is_ready(req.song_id)
+    if not cached and (problem := search_filter.duration_problem(req.duration)):
+        raise HTTPException(400, problem)
+    search_memory.add_mirrors(req.song_id, req.mirrors, title=req.title, channel=req.channel,
+                              duration=req.duration, key=song_key(req.title, req.channel))
+    hint = search_memory.hint(req.song_id) or {}
+    updated = await queue.replace_entry(
+        uid, req.song_id, req.title.strip(), req.channel.strip(),
+        req.duration, hint.get("thumbnail"), cached,
+    )
+    if not updated:
+        raise HTTPException(409, "Only waiting songs can be replaced")
+    if not cached:
+        await worker.submit(req.song_id)
+    return {"ok": True, "entry": updated}
 
 
 @router.patch("/{uid}")
