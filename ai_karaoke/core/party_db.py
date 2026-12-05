@@ -35,6 +35,10 @@ def _run(sql: str, args: tuple = (), many: bool = False) -> list[sqlite3.Row]:
         try:
             db.row_factory = sqlite3.Row
             db.executescript(_SCHEMA)
+            if not db.execute("SELECT 1 FROM host WHERE key = 'migrated_name_only_v1'").fetchone():
+                db.execute("DELETE FROM guests")
+                db.execute("DELETE FROM sessions WHERE admin = 0")
+                db.execute("INSERT OR IGNORE INTO host (key, value) VALUES ('migrated_name_only_v1', '1')")
             rows = db.executescript(sql).fetchall() if many else db.execute(sql, args).fetchall()
             db.commit()
             return rows

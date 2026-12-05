@@ -17,7 +17,7 @@ from fastapi import HTTPException, Request
 from starlette.requests import HTTPConnection
 
 from config import get_local_ip
-from core import party_db
+from core import party_db, settings
 
 COOKIE = "karaoke_session"
 HOST_ONLY = "Only the host can do that — enter the host PIN on this device"
@@ -34,7 +34,8 @@ class Who:
     def public(self) -> dict:
         guest = {"id": self.guest_id, "name": self.name} if self.guest_id is not None else None
         return {"admin": self.admin, "laptop": self.laptop, "guest": guest,
-                "pin_set": party_db.pin_hash() is not None}
+                "pin_set": party_db.pin_hash() is not None,
+                "guest_password_required": bool(settings.get("guest_password_required"))}
 
 
 def _via_proxy(conn: HTTPConnection) -> bool:

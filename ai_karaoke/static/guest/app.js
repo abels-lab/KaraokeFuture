@@ -18,6 +18,13 @@ const GuestApp = (() => {
     Popup.open({ title: "＋ Find a song", content: search, size: phone.matches ? "full" : "lg" });
     if (!matchMedia("(pointer: coarse)").matches) search.focusQuery();   // phones: no surprise keyboard
   }
+  window.addEventListener("karaoke:find-alt", (ev) => {
+    const entry = ev.detail?.entry;
+    if (!entry) return;
+    Popup.closeAll();
+    Popup.open({ title: `🔎 Alternative for “${entry.title}”`, content: search, size: phone.matches ? "full" : "lg" });
+    search.searchFor(entry.title, { replace: entry });
+  });
 
   // The host's "Singer name" box exists in both search panels: keep them showing the same name
   function linkSingerBoxes(...panels) {

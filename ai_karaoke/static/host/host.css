@@ -8,6 +8,9 @@
    - phone: one column split into the bottom tabs (stage / queue / Co-Pilot), finger-sized controls.
    The columns become "display: contents" on tablet and phone so the cards themselves are placed. */
 #host-app { height: 100%; }
+body.no-host-copilot #agent-drawer,
+body.no-host-copilot [data-go="copilot"],
+body.no-qr.no-host-copilot #col-left { display: none !important; }
 @supports (height: 1dvh) { #host-app { height: 100dvh; } }
 
 /* ── Views (host/router.js sets body[data-view]) ───────────────────────────── */

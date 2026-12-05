@@ -90,6 +90,11 @@ function queueRow(e, i, total, { thumb = true, extras = [], manage = "all", firs
     const del = iconButton("✕", "Remove from queue", () => removeLater(e, "Removed"), "hover:bg-red-800");
     top.disabled = up.disabled = first;
     down.disabled = last;
+    if (e.status === "error") {
+      const retry = iconButton("↻", "Retry download", () => api(`/api/queue/${e.uid}/retry`, { method: "POST" }).catch(fail));
+      const alt = iconButton("🔎", "Find alternative", () => window.dispatchEvent(new CustomEvent("karaoke:find-alt", { detail: { entry: e } })));
+      meta.append(retry, alt);
+    }
     if (typeof openLyrics === "function") {
       const lyr = iconButton("📝", "View or edit lyrics", () => openLyrics(e));
       meta.append(lyr);
