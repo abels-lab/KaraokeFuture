@@ -1,6 +1,6 @@
 import unittest
 
-from services import vocal_activity, word_timing
+from services import lyrics_aligner, song_names, vocal_activity, word_timing
 
 
 class TestLyricsAlignment(unittest.TestCase):
@@ -96,6 +96,51 @@ class TestLyricsAlignment(unittest.TestCase):
         word_timing._reattach_edges(words, prev_end=None, next_start=None, regions=regions)
         # 'pushed' should stay in its vocal phrase at 34.5s, NOT pulled back to 23.3s
         self.assertGreaterEqual(words[1]["start"], 34.0)
+
+    def test_build_query_normalizes_em_dash(self):
+        q = song_names.build_query("Сестрёнка — Метель (Live Performance )", "Сестрёнка")
+        self.assertEqual(q, "Сестрёнка - Метель")
+
+    def test_infer_language_cyrillic_and_meta(self):
+        self.assertEqual(lyrics_aligner._infer_language("Сестрёнка — Метель", "", {}), "ru")
+        self.assertEqual(lyrics_aligner._infer_language("Some Song", "", {"language": "de"}), "de")
+        self.assertIsNone(lyrics_aligner._infer_language("Some Song", "Artist", {"language": "en"}))
+
+    def test_clean_transcribed_segments_merges_fragments_and_drops_quiet_interjection(self):
+        loud = [[26.5, 33.2], [56.0, 62.0]]
+        segments = [
+            {"start": 26.7, "end": 27.6, "text": "Ночь", "words": [{"word": " Ночь", "start": 26.7, "end": 27.6}]},
+            {"start": 30.0, "end": 33.0, "text": "и мне не добраться до хутора.", "words": [
+                {"word": " и", "start": 30.0, "end": 30.2},
+                {"word": " мне", "start": 30.2, "end": 30.5},
+                {"word": " не", "start": 30.5, "end": 30.7},
+                {"word": " добраться", "start": 30.7, "end": 31.4},
+                {"word": " до", "start": 31.4, "end": 31.6},
+                {"word": " хутора.", "start": 31.6, "end": 33.0},
+            ]},
+            {"start": 45.0, "end": 45.8, "text": "Ой", "words": [{"word": " Ой", "start": 45.0, "end": 45.8}]},  # quiet bleed outside loud
+            {"start": 56.5, "end": 58.9, "text": "не доехал до дома,", "words": [
+                {"word": " не", "start": 56.5, "end": 56.7},
+                {"word": " доехал", "start": 56.7, "end": 58.1},
+                {"word": " до", "start": 58.1, "end": 58.4},
+                {"word": " дома,", "start": 58.4, "end": 58.9},
+            ]},
+            {"start": 58.92, "end": 59.32, "text": "Мама,", "words": [{"word": " Мама,", "start": 58.92, "end": 59.32}]},
+        ]
+        cleaned = lyrics_aligner._clean_transcribed_segments(segments, loud=loud)
+        self.assertEqual([s["text"] for s in cleaned], [
+            "Ночь и мне не добраться до хутора.",
+            "не доехал до дома, Мама,",
+        ])
+
+    def test_to_segments_drops_hallucinations_and_vocalizes(self):
+        raw = [
+            {"words": [{"word": " Корректор", "start": 10.0, "end": 11.0}, {"word": " А.Кулакова", "start": 11.0, "end": 12.0}]},
+            {"words": [{"word": " А", "start": 13.0, "end": 13.5}, {"word": "-а-а-а-а...", "start": 13.5, "end": 15.0}]},
+            {"words": [{"word": " Ночь", "start": 16.0, "end": 17.0}, {"word": " за", "start": 17.0, "end": 17.5}, {"word": " окном", "start": 17.5, "end": 18.5}]},
+        ]
+        segs = lyrics_aligner._to_segments(raw, drop_dense=True, regions=[[10.0, 20.0]])
+        self.assertEqual([s["text"] for s in segs], ["Ночь за окном"])
 
 
 if __name__ == "__main__":

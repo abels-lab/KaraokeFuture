@@ -9,20 +9,27 @@ plain text. Glitches are cleaned up by services.word_timing before saving.
 """
 import json
 import logging
+from pathlib import Path
 import re
+import tempfile
 
 import soundfile as sf
 
 from config import LYRICS_FILE, VOCALS_FILE, free_vram
 from core import cache_manager, settings
 from services import anchored_align, lrclib, lyrics_source, mms_align, sponsorblock, vocal_activity, word_timing
+from services.song_names import build_query
 
 log = logging.getLogger(__name__)
 
 # Phrases Whisper invents over music/silence (learned from subtitled videos), not sung lyrics
 _HALLUCINATIONS = re.compile(r"^(thank you( for watching)?|thanks for watching|please subscribe|you|"
-                             r"продолжение следует|спасибо за просмотр|субтитры .*|редактор субтитров .*)[.!…\s]*$",
+                             r"продолжение следует|спасибо за просмотр|субтитры .*|редактор субтитров .*|"
+                             r"корректор .*)[.!…\s]*$",
                              re.IGNORECASE)
+# Pure hyphenated/stretched vocalizations ("о-о-о-о-о", "А-а-а-а-а...") with no real words
+_VOCALIZE = re.compile(r"^[\s.,…!?\-–—]*(?:[аоуэиыяеёюaeiouyхh]+[\-–—]+){3,}[аоуэиыяеёюaeiouyхh\s.,…!?\-–—]*$",
+                       re.IGNORECASE)
 
 
 def _run_with_model(step, *args):
@@ -77,11 +84,123 @@ def _align_known(vocals: str, lines, regions, loud=(), start_time: float = 0.0):
     return _run_with_model(_align, vocals, lines, regions, loud), "stable-ts"
 
 
-def _transcribe(model, vocals: str):
+def _infer_language(title: str, channel: str, meta: dict) -> str | None:
+    """Best-effort Whisper language hint from metadata or non-Latin title/channel script."""
+    lang = (meta.get("language") or "").strip().lower()
+    if lang and lang != "en":
+        return lang
+    text = f"{title} {channel}"
+    if any("\u0400" <= ch <= "\u04ff" for ch in text):
+        return "ru"
+    if any("\u3040" <= ch <= "\u30ff" for ch in text):
+        return "ja"
+    if any("\uac00" <= ch <= "\ud7af" for ch in text):
+        return "ko"
+    return None
+
+
+def _shift_raw(raw: list[dict], offset: float) -> list[dict]:
+    if not offset:
+        return raw
+    return [{"words": [{**w, "start": w["start"] + offset, "end": w["end"] + offset} for w in seg["words"]]}
+            for seg in raw]
+
+
+def _transcribe_slice(model, audio_path: str, language: str | None, prompt: str | None,
+                      vad: bool, **extra) -> list[dict]:
     transcribe = getattr(model, "transcribe_stable", None) or model.transcribe
-    result = transcribe(vocals, word_timestamps=True, vad=True,
-                        condition_on_previous_text=settings.get("condition_on_previous_text"))
+    kwargs = {
+        "word_timestamps": True,
+        "vad": vad,
+        "condition_on_previous_text": settings.get("condition_on_previous_text"),
+        **extra,
+    }
+    if vad:
+        kwargs.setdefault("vad_threshold", 0.25)
+    if language:
+        kwargs["language"] = language
+    if prompt:
+        kwargs["initial_prompt"] = prompt
+    result = transcribe(audio_path, **kwargs)
     return _plain(result.split_by_gap(0.8).split_by_length(max_chars=48))
+
+
+def _transcribe(model, vocals: str, regions=(), loud=(), duration: float | None = None,
+                language: str | None = None, prompt: str | None = None) -> list[dict]:
+    """Transcribe vocals with a relaxed VAD pass, then recover any missed loud vocal stretches."""
+    segments = _to_segments(
+        _transcribe_slice(model, vocals, language=language, prompt=prompt, vad=True),
+        drop_dense=True, regions=regions,
+    )
+    missing = [span for span in vocal_activity.unmatched(loud, segments) if span[1] - span[0] >= 3.0]
+    if not missing:
+        return segments
+    data, sr = sf.read(vocals, dtype="float32", always_2d=True)
+    total_dur = duration or len(data) / sr
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for idx, (s, e) in enumerate(missing):
+            win_start = max(0.0, s - 0.4)
+            win_end = min(total_dur, e + 0.4)
+            chunk = data[int(win_start * sr): int(win_end * sr)]
+            if len(chunk) < sr * 0.5:
+                continue
+            wav_path = str(Path(tmpdir) / f"chunk_{idx}.wav")
+            sf.write(wav_path, chunk, sr)
+            raw = _transcribe_slice(
+                model, wav_path, language=language, prompt=prompt, vad=False,
+                no_speech_threshold=0.85, log_prob_threshold=-1.5,
+            )
+            recovered = _to_segments(_shift_raw(raw, win_start), drop_dense=True, regions=regions)
+            for seg in recovered:
+                if not any(seg["start"] < ex["end"] - 0.1 and seg["end"] > ex["start"] + 0.1 for ex in segments):
+                    segments.append(seg)
+    segments.sort(key=lambda seg: seg["start"])
+    return segments
+
+
+def _merge_pair(left: dict, right: dict) -> dict:
+    words = list(left["words"])
+    for idx, word in enumerate(right["words"]):
+        w = dict(word)
+        if idx == 0 and words and not w["word"].startswith(" ") and not words[-1]["word"].endswith((" ", "-")):
+            w["word"] = " " + w["word"]
+        words.append(w)
+    text = "".join(w["word"] for w in words).strip()
+    return {"start": words[0]["start"], "end": words[-1]["end"], "text": text, "words": words}
+
+
+def _clean_transcribed_segments(segments: list[dict], loud=()) -> list[dict]:
+    """Drop quiet backing-vocal interjections and merge 1-2 word fragments into adjacent lines
+    so they don't break phrases or invert the alternating 2-row karaoke display."""
+    if not segments:
+        return []
+    kept = []
+    for seg in segments:
+        is_tiny = len(seg["words"]) <= 2 and (seg["end"] - seg["start"]) < 2.0
+        if is_tiny and loud and vocal_activity.vocal_fraction(seg["start"], seg["end"], loud) < 0.25:
+            log.info("Dropping quiet interjection (%.1f-%.1fs): %s", seg["start"], seg["end"], seg["text"])
+            continue
+        kept.append(seg)
+
+    merged: list[dict] = []
+    i = 0
+    while i < len(kept):
+        seg = kept[i]
+        is_short = (len(seg["words"]) <= 2 or len(seg["text"]) < 12) and (seg["end"] - seg["start"]) <= 3.0
+        if is_short:
+            nxt = kept[i + 1] if i + 1 < len(kept) else None
+            if nxt and (nxt["start"] - seg["end"]) <= 2.5 and len(seg["text"]) + 1 + len(nxt["text"]) <= 56:
+                kept[i + 1] = _merge_pair(seg, nxt)
+                i += 1
+                continue
+            prev = merged[-1] if merged else None
+            if prev and (seg["start"] - prev["end"]) <= 1.2 and len(prev["text"]) + 1 + len(seg["text"]) <= 56:
+                merged[-1] = _merge_pair(prev, seg)
+                i += 1
+                continue
+        merged.append(seg)
+        i += 1
+    return merged
 
 
 def _to_segments(raw: list[dict], drop_dense: bool, regions=()) -> list[dict]:
@@ -97,7 +216,7 @@ def _to_segments(raw: list[dict], drop_dense: bool, regions=()) -> list[dict]:
         start, end = words[0]["start"], words[-1]["end"]
         silent = bool(regions) and vocal_activity.vocal_fraction(start, end, regions) < 0.2
         if drop_dense and (len(text) > settings.get("max_chars_per_sec") * max(end - start, 0.1) or silent
-                           or _HALLUCINATIONS.match(text)):
+                           or _HALLUCINATIONS.match(text) or _VOCALIZE.match(text)):
             log.info("Dropping implausible line (%.1fs%s): %s", end - start, ", silent" if silent else "", text)
             continue
         segments.append({"start": start, "end": end, "text": text, "words": words})
@@ -153,7 +272,12 @@ def generate_lyrics(song_id: str, title: str, channel: str = "") -> dict:
     # The guest's own text is kept (flagged in the library) — they chose it on purpose.
     if not segments or (timing["poor"] and origin == "synced" and not lyrics_source.timed(lines)):
         origin, aligner = "transcribed", "whisper"
-        segments = _to_segments(_run_with_model(_transcribe, str(vocals)), drop_dense=True, regions=regions)
+        lang = _infer_language(title, channel, meta)
+        prompt = build_query(title, channel) or None
+        segments = _run_with_model(
+            _transcribe, str(vocals), regions, vocal_map.get("loud", []), duration, lang, prompt
+        )
+        segments = _clean_transcribed_segments(segments, loud=vocal_map.get("loud", []))
         timing = vocal_activity.timing_quality(segments, regions, loud=vocal_map.get("loud", []))
     segments = word_timing.polish(segments, duration, regions)  # after QA: timing reports the raw alignment
     missing = vocal_activity.unmatched(vocal_map["loud"], segments)

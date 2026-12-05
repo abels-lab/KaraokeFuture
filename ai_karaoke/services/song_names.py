@@ -28,7 +28,8 @@ def clean_channel(name: str) -> str:
 def build_query(title: str, channel: str = "") -> str:
     """Lyrics search text: the title without video noise, prefixed by the channel when the
     title doesn't already say "Artist - Title"."""
-    clean = re.sub(r"\s{2,}", " ", TITLE_NOISE.sub(" ", title or "")).strip(" -–_")
+    normalized = _DASHES.sub(" - ", title or "")
+    clean = re.sub(r"\s{2,}", " ", TITLE_NOISE.sub(" ", normalized)).strip(" -–—_")
     return clean if " - " in clean or not channel else f"{channel} {clean}"
 
 
