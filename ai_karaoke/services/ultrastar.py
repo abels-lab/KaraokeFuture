@@ -9,6 +9,7 @@ continues the previous syllable (a melisma).
 import re
 
 from core import settings
+from services import word_timing
 
 _NOTE = re.compile(r"^([:*FRG])\s+(-?\d+)\s+(\d+)\s+(-?\d+)\s?(.*)$")
 _YOUTUBE = re.compile(r"(?:^|[,\s])(?:v|a)=([A-Za-z0-9_-]{11})(?:[,\s]|$)")
@@ -124,7 +125,7 @@ def to_lyrics(song: dict, offset: float = 0.0) -> list[dict]:
     if len(song["players"]) == 1:
         for seg in merged:
             seg.pop("singer")
-    return merged
+    return word_timing.reflow_lines(merged)
 
 
 def to_notes(song: dict, offset: float = 0.0) -> list[dict]:

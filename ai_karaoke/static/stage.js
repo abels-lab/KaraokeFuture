@@ -22,6 +22,11 @@ function createStage({ main, next, hint, noLyrics, video }) {
     if (song !== entry) return;
     lyrics = fresh; regions = map.regions || [];
     noLyrics.classList.toggle("hidden", lyrics.length > 0);
+    // One consistent font size for the whole song so lines never jump between small and large
+    const lengths = lyrics.map((l) => (l.text || "").length).sort((a, b) => a - b);
+    const p90 = lengths.length ? lengths[Math.floor(lengths.length * 0.9)] : 0;
+    const songFontSize = p90 > 65 ? "clamp(1.1rem, 1.8vw, 1.9rem)" : p90 > 45 ? "clamp(1.3rem, 2.3vw, 2.3rem)" : "";
+    rows.forEach((row) => { row.style.fontSize = songFontSize; });
     renderLines(-2);
   }
 
@@ -44,16 +49,6 @@ function createStage({ main, next, hint, noLyrics, video }) {
         const lineWords = line?.words || [];
         shown[r] = lineWords.map((w, k) => ({ w, el: el("span", "word", k ? w.word : w.word.trimStart()) }));
         row.replaceChildren(...shown[r].map((x) => x.el));
-
-        // Dynamic font size stepping for long lines to prevent overflow on compact monitors
-        const totalChars = line ? (line.text ? line.text.length : lineWords.reduce((sum, w) => sum + (w.word ? w.word.length : 0), 0)) : 0;
-        if (totalChars > 65) {
-          row.style.fontSize = "clamp(1.1rem, 1.8vw, 1.9rem)";
-        } else if (totalChars > 45) {
-          row.style.fontSize = "clamp(1.3rem, 2.3vw, 2.3rem)";
-        } else {
-          row.style.fontSize = "";
-        }
       }
       row.style.opacity = i === idx ? "1" : "0.55";   // the waiting line is dimmed until it starts
     });

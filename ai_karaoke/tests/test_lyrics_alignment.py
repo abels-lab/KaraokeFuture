@@ -142,6 +142,44 @@ class TestLyricsAlignment(unittest.TestCase):
         segs = lyrics_aligner._to_segments(raw, drop_dense=True, regions=[[10.0, 20.0]])
         self.assertEqual([s["text"] for s in segs], ["Ночь за окном"])
 
+    def test_reflow_lines_moves_dangling_articles_and_splits_sentence_tail(self):
+        segments = [
+            {
+                "start": 1.0, "end": 3.0, "text": "Just a genie for a",
+                "words": [
+                    {"word": "Just", "start": 1.0, "end": 1.3},
+                    {"word": " a", "start": 1.3, "end": 1.5},
+                    {"word": " genie", "start": 1.5, "end": 2.2},
+                    {"word": " for", "start": 2.2, "end": 2.6},
+                    {"word": " a", "start": 2.6, "end": 3.0},
+                ],
+            },
+            {
+                "start": 3.1, "end": 5.5, "text": "sloppy client. You asked me",
+                "words": [
+                    {"word": "sloppy", "start": 3.1, "end": 3.7},
+                    {"word": " client.", "start": 3.7, "end": 4.3},
+                    {"word": " You", "start": 4.5, "end": 4.8},
+                    {"word": " asked", "start": 4.8, "end": 5.2},
+                    {"word": " me", "start": 5.2, "end": 5.5},
+                ],
+            },
+            {
+                "start": 5.6, "end": 7.0, "text": "for the target",
+                "words": [
+                    {"word": "for", "start": 5.6, "end": 5.9},
+                    {"word": " the", "start": 5.9, "end": 6.2},
+                    {"word": " target", "start": 6.2, "end": 7.0},
+                ],
+            },
+        ]
+        reflowed = word_timing.reflow_lines(segments)
+        self.assertEqual([s["text"] for s in reflowed], [
+            "Just a genie",
+            "for a sloppy client.",
+            "You asked me for the target",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

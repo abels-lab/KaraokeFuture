@@ -200,7 +200,7 @@ def _clean_transcribed_segments(segments: list[dict], loud=()) -> list[dict]:
                 continue
         merged.append(seg)
         i += 1
-    return merged
+    return word_timing.reflow_lines(merged)
 
 
 def _to_segments(raw: list[dict], drop_dense: bool, regions=()) -> list[dict]:
