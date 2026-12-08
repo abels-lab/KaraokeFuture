@@ -19,6 +19,60 @@ STRAY_MAX = 1.0     # duration given to a moved word at most (s), without a voca
 HOLD_SEMITONES = 2.0   # a held note may drift (vibrato, slides) this far before it counts as a new one
 HOLD_GAP_FRAMES = 4    # unvoiced pitch frames (80 ms) that don't end a held note
 PHRASE_PAD = 0.3       # a word may end this far past the vocal phrase it starts in
+_DANGLING_WORDS = frozenset({
+    "a", "an", "the", "in", "on", "at", "to", "for", "of", "and", "or", "but",
+    "with", "from", "by", "as", "my", "your", "our", "his", "her", "its", "their",
+    "this", "that", "и", "в", "во", "на", "к", "ко", "с", "со", "у", "о", "об",
+    "по", "из", "за", "не", "но", "а", "что", "как", "или",
+})
+
+
+def _sync_segment(seg: dict) -> None:
+    words = seg["words"]
+    if words:
+        words[0]["word"] = words[0]["word"].lstrip()
+        for w in words[1:]:
+            if not w["word"].startswith((" ", "-")):
+                w["word"] = " " + w["word"]
+        seg["start"] = words[0]["start"]
+        seg["end"] = words[-1]["end"]
+        seg["text"] = "".join(w["word"] for w in words).strip()
+
+
+def reflow_lines(segments: list[dict], max_chars: int = 60, max_gap: float = 0.8) -> list[dict]:
+    """Shift words across adjacent lines (same singer, small gap) so lines don't end on
+    dangling articles/prepositions or split right after an internal sentence boundary."""
+    if len(segments) < 2:
+        return segments
+    out = [{**seg, "words": [dict(w) for w in seg["words"]]} for seg in segments if seg.get("words")]
+    for i in range(len(out) - 1):
+        cur, nxt = out[i], out[i + 1]
+        if cur.get("singer") != nxt.get("singer") or (nxt["start"] - cur["end"]) >= max_gap:
+            continue
+        # 1. Split off a short new sentence started at the tail of `cur` (e.g. "... client. You asked me for")
+        words = cur["words"]
+        for k in range(len(words) - 2, 0, -1):
+            if words[k]["word"].rstrip().endswith((".", "!", "?")):
+                tail = words[k + 1:]
+                tail_text = "".join(w["word"] for w in tail).strip()
+                if len(tail) <= 4 and len(tail_text) <= 28 and len(tail_text) + 1 + len(nxt["text"]) <= max_chars:
+                    cur["words"] = words[:k + 1]
+                    nxt["words"] = tail + nxt["words"]
+                    _sync_segment(cur)
+                    _sync_segment(nxt)
+                break
+        # 2. Move trailing dangling articles/prepositions/conjunctions onto the start of `nxt`
+        moved = 0
+        while (moved < 2 and len(cur["words"]) >= 3
+               and cur["words"][-1]["word"].strip().lower() in _DANGLING_WORDS):
+            last_w = cur["words"][-1]
+            if len(last_w["word"].strip()) + 1 + len(nxt["text"]) > max_chars:
+                break
+            nxt["words"].insert(0, cur["words"].pop())
+            _sync_segment(cur)
+            _sync_segment(nxt)
+            moved += 1
+    return out
 
 
 def _clamp(value: float, low: float, high: float) -> float:
